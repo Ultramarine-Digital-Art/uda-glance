@@ -205,6 +205,8 @@ func newApplication(c *config) (*application, error) {
 		}
 	}
 
+	app.initLayouts()
+
 	config.Server.BaseURL = strings.TrimRight(config.Server.BaseURL, "/")
 	config.Theme.CustomCSSFile = app.resolveUserDefinedAssetPath(config.Theme.CustomCSSFile)
 	config.Branding.LogoURL = app.resolveUserDefinedAssetPath(config.Branding.LogoURL)
@@ -294,6 +296,8 @@ type templateRequestData struct {
 	Lang        string
 	HTMLLang    string
 	SystemTheme *systemTheme
+	// UDA: the viewer may rearrange the page (layout.go).
+	CanEditLayout bool
 }
 
 type templateData struct {
@@ -348,6 +352,7 @@ func (a *application) handlePageRequest(w http.ResponseWriter, r *http.Request) 
 		App:   a,
 	}
 	a.populateTemplateRequestData(&data.Request, r)
+	data.Request.CanEditLayout = a.canEditLayout(viewer)
 
 	var responseBytes bytes.Buffer
 	err := pageTemplate.Execute(&responseBytes, data)
@@ -487,6 +492,10 @@ func (a *application) server() (func() error, func() error) {
 
 	if !a.Config.Theme.DisablePicker {
 		mux.HandleFunc("POST /api/set-theme/{key}", a.handleThemeChangeRequest)
+	}
+
+	if a.layoutEnabled() {
+		mux.HandleFunc("POST /api/layout/{page}", a.handleLayoutSaveRequest)
 	}
 
 	mux.HandleFunc("/api/widgets/{widget}/{path...}", a.handleWidgetRequest)

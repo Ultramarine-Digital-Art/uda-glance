@@ -50,6 +50,15 @@ var builtinStrings = map[string]map[string]string{
 		"All sites are online": "全部在线",
 		"Logout":               "退出登录",
 		"Language":             "语言",
+		// UDA layout editor (layout.go)
+		"Edit layout":     "调整排版",
+		"Save layout":     "保存排版",
+		"Cancel":          "取消",
+		"Restore default": "恢复默认",
+		"Drag cards and items to rearrange this page for everyone":                          "拖动卡片和条目，为所有人调整本页排版",
+		"Drag a card by its handle; drag an item to reorder it or move it to another card.": "拖动卡片顶部的把手移动卡片；拖动条目调整顺序或移到另一张卡片。",
+		"Could not save the layout":                   "排版保存失败",
+		"Restore the configured layout for everyone?": "为所有人恢复配置文件里的默认排版？",
 	},
 }
 

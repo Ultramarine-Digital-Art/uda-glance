@@ -69,6 +69,8 @@ type config struct {
 
 	I18n i18nConfig `yaml:"i18n"`
 
+	Layout layoutConfig `yaml:"layout"`
+
 	Pages []page `yaml:"pages"`
 }
 
@@ -92,8 +94,9 @@ type page struct {
 		Size    string  `yaml:"size"`
 		Widgets widgets `yaml:"widgets"`
 	} `yaml:"columns"`
-	PrimaryColumnIndex int8       `yaml:"-"`
-	mu                 sync.Mutex `yaml:"-"`
+	PrimaryColumnIndex int8        `yaml:"-"`
+	mu                 sync.Mutex  `yaml:"-"`
+	layoutBaseline     *pageLayout `yaml:"-"`
 }
 
 func newConfigFromYAML(contents []byte) (*config, error) {

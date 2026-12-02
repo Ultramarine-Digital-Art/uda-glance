@@ -51,6 +51,54 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 {{- end }}
+{{- if .Request.CanEditLayout }}
+<style>
+.layout-edit-toggle { display: flex; align-items: center; gap: 0.5rem; font: inherit; font-size: var(--font-size-h6); line-height: 1; padding: 0.55rem 0.8rem; margin-right: 1.5rem; border-radius: var(--border-radius); border: 1px solid var(--color-widget-content-border); background: var(--color-widget-background); color: var(--color-text-subdue); cursor: pointer; }
+.layout-edit-toggle:hover { color: var(--color-text-highlight); }
+.layout-edit-toggle svg { width: 1.4rem; height: 1.4rem; }
+.layout-editing .layout-edit-toggle { display: none; }
+.layout-grip { height: 1.6rem; margin-bottom: 0.6rem; border-radius: var(--border-radius); cursor: grab; background: repeating-linear-gradient(90deg, var(--color-widget-content-border) 0 0.4rem, transparent 0.4rem 0.8rem) center / 4rem 0.3rem no-repeat, var(--color-widget-background); border: 1px dashed var(--color-text-subdue); }
+.layout-grip:active { cursor: grabbing; }
+.layout-editing .page-column { min-height: 8rem; outline: 1px dashed var(--color-widget-content-border); outline-offset: 0.5rem; border-radius: var(--border-radius); }
+.layout-editing .widget-type-monitor .widget-content > ul { min-height: 4rem; }
+.layout-editing .widget-type-monitor .widget-content > ul > [data-layout-key] { cursor: grab; }
+.layout-editing #page-content a { pointer-events: none; }
+.layout-ghost { opacity: 0.35; }
+.layout-bar { position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; max-width: calc(100vw - 3.2rem); padding: 1rem 1.4rem; border-radius: var(--border-radius); background: var(--color-widget-background); border: 1px solid var(--color-widget-content-border); box-shadow: 0 1rem 3rem hsla(0, 0%, 0%, 0.35); }
+.layout-bar[hidden] { display: none; }
+.layout-bar p { color: var(--color-text-subdue); font-size: var(--font-size-h6); }
+.layout-bar button { font: inherit; font-size: var(--font-size-h5); padding: 0.6rem 1.2rem; border-radius: var(--border-radius); border: 1px solid var(--color-widget-content-border); background: none; color: var(--color-text-highlight); cursor: pointer; }
+.layout-bar button[data-layout-action="save"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-widget-background); }
+.layout-bar button:disabled { opacity: 0.5; cursor: wait; }
+.layout-status { color: var(--color-negative); font-size: var(--font-size-h6); }
+@media (max-width: 1190px) { .layout-edit-toggle { display: none; } }
+</style>
+<script defer src='{{ .App.StaticAssetPath "js/vendor/sortable.min.js" }}'></script>
+<script defer src='{{ .App.StaticAssetPath "js/layout.js" }}'></script>
+{{- end }}
+{{ end }}
+
+{{ define "layout-edit-button" }}
+{{- if .Request.CanEditLayout }}
+<button type="button" class="layout-edit-toggle self-center" data-layout-action="edit" title="Drag cards and items to rearrange this page for everyone">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" /></svg>
+    <span>Edit layout</span>
+</button>
+{{- end }}
+{{ end }}
+
+{{ define "layout-bar" }}
+{{- if .Request.CanEditLayout }}
+<div class="layout-bar" role="toolbar" aria-label="Edit layout" hidden>
+    <p>Drag a card by its handle; drag an item to reorder it or move it to another card.</p>
+    <span class="layout-status" role="status"></span>
+    <button type="button" data-layout-action="reset">Restore default</button>
+    <button type="button" data-layout-action="cancel">Cancel</button>
+    <button type="button" data-layout-action="save">Save layout</button>
+    <span hidden data-layout-msg="failed">Could not save the layout</span>
+    <span hidden data-layout-msg="confirm-reset">Restore the configured layout for everyone?</span>
+</div>
+{{- end }}
 {{ end }}
 
 {{ define "language-switch" }}
@@ -90,6 +138,7 @@ document.addEventListener("DOMContentLoaded", function () {
             <nav class="desktop-navigation flex grow hide-scrollbars">
                 {{ template "navigation-links" . }}
             </nav>
+            {{ template "layout-edit-button" . }}
             {{ template "language-switch" . }}
             {{ if not .App.Config.Theme.DisablePicker }}
             <div class="theme-picker self-center" data-popover-type="html" data-popover-position="below" data-popover-show-delay="0">
@@ -175,5 +224,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     {{ template "footer.html" . }}
     <div class="mobile-navigation-offset"></div>
+    {{ template "layout-bar" . }}
 </div>
 {{ end }}

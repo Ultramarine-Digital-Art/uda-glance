@@ -1,8 +1,8 @@
 #!/bin/sh
 # uda-updatesop hooks for uda-glance on uda-vm. Run by updatesop in project_dir
 # (/home/runzi/uda-glance) as `sh updatesop/source/deploy/uda-vm/hooks.sh <phase>`.
-# Glance keeps no data: the backup is the compose file and the live config, so a rollback also
-# brings back the config that the previous build ran with.
+# Glance keeps no data besides the saved layout: the backup is the compose file, the live config
+# and state/, so a rollback also brings back the config and layout the previous build ran with.
 set -eu
 
 case "${1:-}" in
@@ -13,7 +13,12 @@ case "${1:-}" in
   backup)
     : "${UPDATESOP_BACKUP_DIR:?}"
     cp -p compose.yaml "$UPDATESOP_BACKUP_DIR/compose.copy.yaml"
-    tar -cf "$UPDATESOP_BACKUP_DIR/config.tar" config assets
+    # state/: the layout saved from the page (absent until the first save).
+    if [ -d state ]; then
+      tar -cf "$UPDATESOP_BACKUP_DIR/config.tar" config assets state
+    else
+      tar -cf "$UPDATESOP_BACKUP_DIR/config.tar" config assets
+    fi
     ;;
   verify)
     curl -sf http://127.0.0.1:18240/api/healthz > /dev/null

@@ -137,6 +137,7 @@ type widget interface {
 	handleRequest(w http.ResponseWriter, r *http.Request)
 	setHideHeader(bool)
 	getShowForGroups() []string
+	base() *widgetBase
 }
 
 type cacheType int
@@ -156,6 +157,7 @@ type widgetBase struct {
 	HideHeader          bool             `yaml:"hide-header"`
 	CSSClass            string           `yaml:"css-class"`
 	ShowForGroups       []string         `yaml:"show-for-groups"`
+	LayoutKey           string           `yaml:"-"`
 	CustomCacheDuration durationField    `yaml:"cache"`
 	ContentAvailable    bool             `yaml:"-"`
 	WIP                 bool             `yaml:"-"`
@@ -210,6 +212,10 @@ func (widget *widgetBase) handleRequest(w http.ResponseWriter, r *http.Request) 
 
 func (w *widgetBase) getShowForGroups() []string {
 	return w.ShowForGroups
+}
+
+func (w *widgetBase) base() *widgetBase {
+	return w
 }
 
 func (w *widgetBase) GetType() string {

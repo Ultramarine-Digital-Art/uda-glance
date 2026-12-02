@@ -23,6 +23,8 @@ services:
     volumes:
       - ./config:/app/config:ro
       - ./assets:/app/assets:ro
+      # Writable: the drag-and-drop layout saved from the page (layout.file in the config).
+      - ./state:/app/state
     mem_limit: 128m
     restart: unless-stopped
     healthcheck:

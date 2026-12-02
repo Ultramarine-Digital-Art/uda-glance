@@ -7,8 +7,9 @@
 > **English is the controlling text of this document.** The complete English version comes first;
 > the Chinese translation follows below it. Where the two disagree, the English governs.
 
-This fork adds four things to upstream Glance: identity from an authenticating reverse proxy,
-visibility by group, a language switch, and a theme that follows the system's light or dark setting.
+This fork adds five things to upstream Glance: identity from an authenticating reverse proxy,
+visibility by group, a language switch, a theme that follows the system's light or dark setting, and
+a drag-and-drop layout editor.
 Everything else behaves as upstream documents it in [configuration.md](configuration.md).
 
 ## Identity from a trusted proxy
@@ -91,6 +92,30 @@ i18n:
 theme is dark switches to the built-in `default-light` preset when the system prefers light (and a
 light default switches to `default-dark`). The switch runs in the head, before the body is painted.
 
+## Drag-and-drop layout
+
+```yaml
+layout:
+  file: /app/state/layout.json   # must be writable; turns the editor on (needs auth.proxy admin-groups)
+```
+
+- Viewers in an admin group get an "Edit layout" button in the desktop header. In edit mode a
+  card is moved by the handle above it, within its column or to another column; a `monitor` item is
+  moved by dragging it, within its card or into another `monitor` card on the same page. "Save
+  layout" applies the arrangement for every viewer; "Restore default" returns to the order in the
+  config. Links do not open while editing.
+- The arrangement is stored per page in `layout.file` and applied when the config is loaded. Cards
+  are identified by title, items by card title and item title, so renaming one in the config drops
+  its saved position. Anything the saved arrangement does not mention (for example an entry added to
+  the config later) appears at its configured position; a saved column arrangement is ignored when
+  the page's number of columns changes. Visibility by group still applies to the rearranged page.
+- Only top-level cards and `monitor` items can be moved; head widgets, children of `group` or
+  `split-column`, and `bookmarks` links keep the config order.
+- Saving is `POST /api/layout/{page}` from an admin viewer through a trusted proxy, with the header
+  `X-Glance-Layout: 1`; requests from other sites (`Sec-Fetch-Site`, `Origin`) are refused. The file
+  is replaced atomically. Dragging uses [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6
+  (MIT, `internal/glance/static/js/vendor/`).
+
 ## Where it runs in UDA
 
 uda-vm, behind the uda-access gateway at `https://services.ultramarinedigitalart.com`; see
@@ -106,7 +131,7 @@ uda-vm, behind the uda-access gateway at `https://services.ultramarinedigitalart
 
 > **本文以英文为准。** 上方为完整英文版本，以下为中文译文；两者不一致时以英文版本为准。
 
-本 fork 在上游 Glance 上加了四项功能：从做认证的反向代理读取身份、按组决定可见内容、界面语言切换，以及跟随系统浅色或深色的主题。其余行为与上游
+本 fork 在上游 Glance 上加了五项功能：从做认证的反向代理读取身份、按组决定可见内容、界面语言切换、跟随系统浅色或深色的主题，以及拖拽排版。其余行为与上游
 [configuration.md](configuration.md) 所述一致。
 
 ## 从受信代理读取身份
@@ -139,6 +164,15 @@ uda-vm, behind the uda-access gateway at `https://services.ultramarinedigitalart
 ## 跟随系统的主题
 
 `theme.follow-system: true`：访问者在主题选择器里选定主题之前，默认主题为深色的页面在系统偏好浅色时切换到内置 `default-light` 预设（默认浅色则切到 `default-dark`）。切换在 head 里执行，早于页面绘制。
+
+## 拖拽排版
+
+配置见上方英文部分的 `layout` 示例：`layout.file` 必须可写，设置后开启排版功能（需要 `auth.proxy` 的 `admin-groups`）。
+
+- 管理员组的访问者在桌面版顶栏看到「调整排版」按钮。进入排版后，拖动卡片上方的把手可在本列内或跨列移动卡片；直接拖动 `monitor` 条目可在卡片内调整顺序，或移到同一页的另一张 `monitor` 卡片。「保存排版」对所有访问者生效；「恢复默认」回到配置文件里的顺序。排版时点链接不会打开。
+- 排版按页保存在 `layout.file`，加载配置时应用。卡片按标题识别，条目按卡片标题加条目标题识别，所以在配置里改名会丢掉它保存的位置。保存的排版里没提到的内容（例如之后才加进配置的条目）出现在配置中的位置；页面列数变了，保存的分列方式不再生效。重新排列后按组可见照常生效。
+- 只能移动顶层卡片和 `monitor` 条目；head 组件、`group` 与 `split-column` 里的子组件、`bookmarks` 链接保持配置顺序。
+- 保存走 `POST /api/layout/{page}`，须为经受信代理的管理员访问者，并带请求头 `X-Glance-Layout: 1`；来自其他站点的请求（`Sec-Fetch-Site`、`Origin`）被拒绝。文件以原子方式替换。拖拽使用 [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6（MIT，`internal/glance/static/js/vendor/`）。
 
 ## 在 UDA 的部署
 

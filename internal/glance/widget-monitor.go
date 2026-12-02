@@ -35,6 +35,7 @@ type monitorSite struct {
 	StatusStyle        string          `yaml:"-"`
 	AltStatusCodes     []int           `yaml:"alt-status-codes"`
 	ShowForGroups      []string        `yaml:"show-for-groups"`
+	LayoutKey          string          `yaml:"-"`
 	failing            bool
 }
 
