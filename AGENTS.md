@@ -103,8 +103,9 @@ Checks before a push: `bash tools/ci-local.sh` and the bilingual check of U-05.
   Added on the owner's request of 2026-12-02.
 - README diagrams: none, see Exceptions.
 - Repository icon: `assets/icon.png`, upstream's 512x512 app icon (AGPL-3.0, Glance authors).
-- Open items: the gateway and Glance are not in the VPS warm standby, so the directory is
-  unavailable while uda-vm is down (owner decision pending).
+- Warm standby: since 2026-12-02 the gateway and Glance are in the VPS warm standby (owner's
+  decision); on the VPS Glance reads `config/standby/glance.yml` (uda-udaserver
+  `scripts/standby/`, drill passed). Open items: none.
 - Set up and first deployed on 2026-12-02 (`main-a5bed84`, switched and verified):
   `work-inbox/20261202T1945Z-claude-fork-and-deploy/TASK.md`.
 
