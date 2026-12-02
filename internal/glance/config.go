@@ -51,6 +51,7 @@ type config struct {
 		CustomCSSFile   string `yaml:"custom-css-file"`
 
 		DisablePicker bool                                     `yaml:"disable-picker"`
+		FollowSystem  bool                                     `yaml:"follow-system"`
 		Presets       orderedYAMLMap[string, *themeProperties] `yaml:"presets"`
 	} `yaml:"theme"`
 
@@ -65,6 +66,8 @@ type config struct {
 		AppIconURL         string        `yaml:"app-icon-url"`
 		AppBackgroundColor string        `yaml:"app-background-color"`
 	} `yaml:"branding"`
+
+	I18n i18nConfig `yaml:"i18n"`
 
 	Pages []page `yaml:"pages"`
 }

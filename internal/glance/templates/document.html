@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" id="top" data-theme="{{ .Request.Theme.Key }}" data-scheme="{{ if .Request.Theme.Light }}light{{ else }}dark{{ end }}">
+<html lang="{{ .Request.HTMLLang }}" id="top" data-theme="{{ .Request.Theme.Key }}" data-scheme="{{ if .Request.Theme.Light }}light{{ else }}dark{{ end }}">
 <head>
     {{ block "document-head-before" . }}{{ end }}
     <script>
@@ -24,6 +24,18 @@
     <link rel="icon" type="{{ .App.Config.Branding.FaviconType }}" href="{{ .App.Config.Branding.FaviconURL }}" />
     <link rel="stylesheet" href='{{ .App.StaticAssetPath "css/bundle.css" }}'>
     <style id="theme-style">{{ .Request.Theme.CSS }}</style>
+    {{- if .Request.SystemTheme }}
+    <script>
+    // UDA: follow the system's light or dark setting until the viewer picks a theme.
+    if (matchMedia('(prefers-color-scheme: {{ .Request.SystemTheme.Scheme }})').matches) {
+        document.getElementById('theme-style').textContent = {{ .Request.SystemTheme.CSS }};
+        document.documentElement.setAttribute('data-theme', {{ .Request.SystemTheme.Key }});
+        document.documentElement.setAttribute('data-scheme', {{ .Request.SystemTheme.Scheme }});
+        pageData.theme = {{ .Request.SystemTheme.Key }};
+        pageData.systemThemePreview = {{ .Request.SystemTheme.PreviewHTML }};
+    }
+    </script>
+    {{- end }}
     {{ if .App.Config.Theme.CustomCSSFile }}<link rel="stylesheet" href="{{ .App.Config.Theme.CustomCSSFile }}?v={{ .App.CreatedAt.Unix }}">{{ end }}
     {{ block "document-head-after" . }}{{ end }}
     {{ if .App.Config.Document.Head }}{{ .App.Config.Document.Head }}{{ end }}

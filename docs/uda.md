@@ -7,9 +7,9 @@
 > **English is the controlling text of this document.** The complete English version comes first;
 > the Chinese translation follows below it. Where the two disagree, the English governs.
 
-This fork adds two things to upstream Glance: identity from an authenticating reverse proxy, and
-visibility by group. Everything else behaves as upstream documents it in
-[configuration.md](configuration.md).
+This fork adds four things to upstream Glance: identity from an authenticating reverse proxy,
+visibility by group, a language switch, and a theme that follows the system's light or dark setting.
+Everything else behaves as upstream documents it in [configuration.md](configuration.md).
 
 ## Identity from a trusted proxy
 
@@ -62,6 +62,35 @@ pages:
     columns: [...]
 ```
 
+## Language switch
+
+```yaml
+i18n:
+  default: zh              # used when the viewer has not chosen
+  languages: [zh, en]      # order of the buttons; two or more turn the switch on
+  labels: {zh: 中, en: EN}  # optional; these are the defaults for zh and en
+  strings:
+    en:                    # translations into en of strings written in the config
+      团队应用: Team apps
+```
+
+- Buttons appear in the header and in the mobile menu. A choice is kept in the `lang` cookie (one
+  year) and in `localStorage`, and the page reloads in that language. The server renders the page in
+  the chosen language, so the other language never shows first; `<html lang>` and
+  `Content-Language` follow it.
+- Translation is applied after rendering: a text node, or a `title`, `alt`, `aria-label` or
+  `placeholder` attribute, is replaced when its whole trimmed text (inner whitespace collapsed) is a
+  key of `strings.<language>`. Script and style contents are never changed. Put each translatable
+  word of a mixed line in its own element (for example in a `custom-api` template).
+- Glance's own interface words (monitor status, "All sites are online", "Logout") are English and
+  come with a built-in Chinese dictionary; entries in `strings.zh` override it.
+
+## Theme that follows the system
+
+`theme.follow-system: true`: until the viewer picks a theme in the picker, a page whose default
+theme is dark switches to the built-in `default-light` preset when the system prefers light (and a
+light default switches to `default-dark`). The switch runs in the head, before the body is painted.
+
 ## Where it runs in UDA
 
 uda-vm, behind the uda-access gateway at `https://services.ultramarinedigitalart.com`; see
@@ -77,7 +106,7 @@ uda-vm, behind the uda-access gateway at `https://services.ultramarinedigitalart
 
 > **本文以英文为准。** 上方为完整英文版本，以下为中文译文；两者不一致时以英文版本为准。
 
-本 fork 在上游 Glance 上加了两项功能：从做认证的反向代理读取身份，以及按组决定可见内容。其余行为与上游
+本 fork 在上游 Glance 上加了四项功能：从做认证的反向代理读取身份、按组决定可见内容、界面语言切换，以及跟随系统浅色或深色的主题。其余行为与上游
 [configuration.md](configuration.md) 所述一致。
 
 ## 从受信代理读取身份
@@ -98,6 +127,18 @@ uda-vm, behind the uda-access gateway at `https://services.ultramarinedigitalart
 - `bookmarks` 的链接上：隐藏时不渲染，链接全被隐藏的分组也不渲染。
 
 隐藏的内容在服务器端渲染前就被去掉，不会发到浏览器。组件仍然为所有人统一抓取数据（缓存共用），只过滤输出。
+
+## 语言切换
+
+配置见上方英文部分的 `i18n` 示例。
+
+- 切换按钮在顶栏和手机菜单里。选择保存在 `lang` cookie（一年）和 `localStorage`，页面随即按该语言重新加载。页面由服务器按所选语言渲染，不会先闪出另一种语言；`<html lang>` 和 `Content-Language` 随之变化。
+- 翻译在渲染之后进行：文本节点，或 `title`、`alt`、`aria-label`、`placeholder` 属性，其去掉首尾空白（中间空白合并）后的完整文字若是 `strings.<语言>` 的键，就被替换。脚本和样式内容不改。一行里混有可翻译词时，把每个词放进单独的元素（例如在 `custom-api` 模板里）。
+- Glance 自带的界面文字（monitor 状态、"All sites are online"、"Logout"）是英文，附带内置中文词典；`strings.zh` 里的条目可覆盖它。
+
+## 跟随系统的主题
+
+`theme.follow-system: true`：访问者在主题选择器里选定主题之前，默认主题为深色的页面在系统偏好浅色时切换到内置 `default-light` 预设（默认浅色则切到 `default-dark`）。切换在 head 里执行，早于页面绘制。
 
 ## 在 UDA 的部署
 

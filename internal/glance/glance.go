@@ -105,6 +105,10 @@ func newApplication(c *config) (*application, error) {
 		return nil, fmt.Errorf("auth.proxy and auth.users cannot be used together")
 	}
 
+	if err := config.I18n.init(); err != nil {
+		return nil, err
+	}
+
 	//
 	// Init themes
 	//
@@ -286,7 +290,10 @@ func (a *application) resolveUserDefinedAssetPath(path string) string {
 }
 
 type templateRequestData struct {
-	Theme *themeProperties
+	Theme       *themeProperties
+	Lang        string
+	HTMLLang    string
+	SystemTheme *systemTheme
 }
 
 type templateData struct {
@@ -311,6 +318,12 @@ func (a *application) populateTemplateRequestData(data *templateRequestData, r *
 	}
 
 	data.Theme = theme
+	data.SystemTheme = a.systemThemeForRequest(r)
+	data.Lang = a.languageForRequest(r)
+	data.HTMLLang = "en"
+	if data.Lang != "" {
+		data.HTMLLang = a.Config.I18n.HTMLLang[data.Lang]
+	}
 }
 
 func (a *application) handlePageRequest(w http.ResponseWriter, r *http.Request) {
@@ -344,7 +357,7 @@ func (a *application) handlePageRequest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	w.Write(responseBytes.Bytes())
+	a.writeTranslated(w, data.Request.Lang, responseBytes.Bytes())
 }
 
 func (a *application) handlePageContentRequest(w http.ResponseWriter, r *http.Request) {
@@ -385,7 +398,7 @@ func (a *application) handlePageContentRequest(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	w.Write(responseBytes.Bytes())
+	a.writeTranslated(w, a.languageForRequest(r), responseBytes.Bytes())
 }
 
 func (a *application) addressOfRequest(r *http.Request) string {

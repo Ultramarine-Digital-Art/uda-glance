@@ -4,6 +4,63 @@
 
 {{ define "document-head-after" }}
 <script type="module" src='{{ .App.StaticAssetPath "js/page.js" }}'></script>
+{{ template "uda-head" . }}
+{{ end }}
+
+{{ define "uda-head" }}
+{{- if .App.Config.I18n.Enabled }}
+<style>
+.lang-switch { display: flex; gap: 2px; padding: 2px; border-radius: var(--border-radius); background: var(--color-widget-background); border: 1px solid var(--color-widget-content-border); }
+.lang-choice { font: inherit; font-size: var(--font-size-h6); line-height: 1; padding: 0.4rem 0.6rem; border: 0; border-radius: calc(var(--border-radius) - 2px); background: none; color: var(--color-text-subdue); cursor: pointer; }
+.lang-choice:hover { color: var(--color-text-highlight); }
+.lang-choice.current { background: var(--color-widget-content-border); color: var(--color-text-highlight); }
+.header .lang-switch { margin-right: 1.5rem; }
+</style>
+<script>
+// UDA: language switch. The server renders the language of the "lang" cookie; localStorage keeps the choice.
+(function () {
+    var key = "glance-lang", current = {{ .Request.Lang }}, languages = {{ .App.Config.I18n.Languages }};
+    function setCookie(lang) {
+        document.cookie = "lang=" + lang + ";path=/;max-age=31536000;samesite=lax" + (location.protocol === "https:" ? ";secure" : "");
+    }
+    try {
+        var stored = localStorage.getItem(key);
+        var hasCookie = /(?:^|; )lang=/.test(document.cookie);
+        if (!hasCookie && stored && stored !== current && languages.indexOf(stored) >= 0) {
+            setCookie(stored);
+            location.reload();
+        } else {
+            localStorage.setItem(key, current);
+        }
+    } catch (e) {}
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest && event.target.closest("[data-lang]");
+        if (!button || button.dataset.lang === current) return;
+        setCookie(button.dataset.lang);
+        try { localStorage.setItem(key, button.dataset.lang); } catch (e) {}
+        location.reload();
+    });
+})();
+</script>
+{{- end }}
+{{- if .Request.SystemTheme }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (!pageData.systemThemePreview) return;
+    document.querySelectorAll(".current-theme-preview").forEach(function (e) { e.innerHTML = pageData.systemThemePreview; });
+});
+</script>
+{{- end }}
+{{ end }}
+
+{{ define "language-switch" }}
+{{- if .App.Config.I18n.Enabled }}
+<div class="lang-switch self-center" role="group" aria-label="Language">
+    {{- range .App.Config.I18n.Languages }}
+    <button type="button" class="lang-choice{{ if eq . $.Request.Lang }} current{{ end }}" data-lang="{{ . }}" aria-pressed="{{ if eq . $.Request.Lang }}true{{ else }}false{{ end }}" lang="{{ index $.App.Config.I18n.HTMLLang . }}">{{ index $.App.Config.I18n.Labels . }}</button>
+    {{- end }}
+</div>
+{{- end }}
 {{ end }}
 
 {{ define "navigation-links" }}
@@ -33,6 +90,7 @@
             <nav class="desktop-navigation flex grow hide-scrollbars">
                 {{ template "navigation-links" . }}
             </nav>
+            {{ template "language-switch" . }}
             {{ if not .App.Config.Theme.DisablePicker }}
             <div class="theme-picker self-center" data-popover-type="html" data-popover-position="below" data-popover-show-delay="0">
                 <div class="current-theme-preview">
@@ -68,6 +126,7 @@
         </div>
 
         <div class="mobile-navigation-actions flex flex-column margin-block-10">
+            {{ template "language-switch" . }}
             {{ if not .App.Config.Theme.DisablePicker }}
             <div class="theme-picker flex justify-between items-center" data-popover-type="html" data-popover-position="above" data-popover-show-delay="0" data-popover-hide-delay="100" data-popover-anchor=".current-theme-preview" data-popover-trigger="click">
                 <div data-popover-html>

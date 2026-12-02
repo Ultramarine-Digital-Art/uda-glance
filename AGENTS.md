@@ -2,8 +2,9 @@
 
 UDA's fork of [Glance](https://github.com/glanceapp/glance) (AGPL-3.0), the member service
 directory at `https://services.ultramarinedigitalart.com`. The fork adds identity from the
-uda-access gateway and per-group visibility (`auth.proxy`, `show-for-groups`); what it adds and
-how to configure it is `docs/uda.md`.
+uda-access gateway, per-group visibility, a language switch and a theme that follows the system
+(`auth.proxy`, `show-for-groups`, `i18n`, `theme.follow-system`); what it adds and how to configure
+it is `docs/uda.md`. UDA code lives in `internal/glance/access.go` and `i18n.go` with their tests.
 
 ## Project rules
 
@@ -94,9 +95,12 @@ Checks before a push: `bash tools/ci-local.sh` and the bilingual check of U-05.
   (operations records first in `udaserver:/home/runzi/uda-udaserver`).
   `Default branch: direct push (owner confirmed 2026-12-02)`
 - Exceptions: `README.md` is upstream's and is not a UDA-maintained README, so it carries no
-  Archify diagram and no Chinese block (UDA-001); UDA's own documentation is `docs/uda.md`. The
-  interface has no Chinese/English switch of its own (upstream has none); the page text is written
-  in Chinese in the live config. Both until the owner decides otherwise.
+  Archify diagram and no Chinese block (UDA-001); UDA's own documentation is `docs/uda.md`. Until the
+  owner decides otherwise.
+- Interface (UDA front-end rule): Chinese/English switch in the header and the mobile menu, default
+  Chinese, kept in a cookie and `localStorage`, rendered on the server so nothing flashes
+  (`i18n`); light and dark follow the system until the viewer picks a theme (`theme.follow-system`).
+  Added on the owner's request of 2026-12-02.
 - README diagrams: none, see Exceptions.
 - Repository icon: `assets/icon.png`, upstream's 512x512 app icon (AGPL-3.0, Glance authors).
 - Open items: the gateway and Glance are not in the VPS warm standby, so the directory is
