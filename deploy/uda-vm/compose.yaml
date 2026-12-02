@@ -1,0 +1,27 @@
+# Compose project "uda-glance" on uda-vm, in /home/runzi/uda-glance (copied from the repository's
+# deploy/uda-vm/compose.yaml; uda-updatesop then edits the image: key in place).
+#
+# Glance runs on the host network and listens on 127.0.0.1:18240 only (server.host/port in the
+# config). The uda-access gateway (Caddy, host network on the same VM) is its only client, so the
+# gateway's identity headers arrive from 127.0.0.1, the one trusted proxy (UDA-010 section 3).
+# The config and icons are not in this repository: their source is uda-udaserver
+# config/default/uda-glance/, copied to config/ and assets/ next to this file.
+name: uda-glance
+
+services:
+  glance:
+    build:
+      context: ./updatesop/source
+      dockerfile: Dockerfile
+    container_name: uda-glance
+    network_mode: host
+    volumes:
+      - ./config:/app/config:ro
+      - ./assets:/app/assets:ro
+    mem_limit: 128m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:18240/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

@@ -2,19 +2,19 @@
 <div class="mobile-reachability-header">{{ .Page.Title }}</div>
 {{ end }}
 
-{{ if .Page.HeadWidgets }}
+{{ if .Content.HeadWidgets }}
 <div class="head-widgets">
-    {{- range .Page.HeadWidgets }}
-    {{- .Render }}
+    {{- range .Content.HeadWidgets }}
+    {{- . }}
     {{- end }}
 </div>
 {{ end }}
 
 <div class="page-columns">
-{{- range .Page.Columns }}
+{{- range .Content.Columns }}
     <div class="page-column page-column-{{ .Size }}">
         {{- range .Widgets }}
-        {{- .Render }}
+        {{- . }}
         {{- end }}
     </div>
 {{- end }}

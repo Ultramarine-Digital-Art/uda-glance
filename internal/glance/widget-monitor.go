@@ -16,22 +16,26 @@ var (
 )
 
 type monitorWidget struct {
-	widgetBase `yaml:",inline"`
-	Sites      []struct {
-		*SiteStatusRequest `yaml:",inline"`
-		Status             *siteStatus     `yaml:"-"`
-		URL                string          `yaml:"-"`
-		ErrorURL           string          `yaml:"error-url"`
-		Title              string          `yaml:"title"`
-		Icon               customIconField `yaml:"icon"`
-		SameTab            bool            `yaml:"same-tab"`
-		StatusText         string          `yaml:"-"`
-		StatusStyle        string          `yaml:"-"`
-		AltStatusCodes     []int           `yaml:"alt-status-codes"`
-	} `yaml:"sites"`
-	Style           string `yaml:"style"`
-	ShowFailingOnly bool   `yaml:"show-failing-only"`
-	HasFailing      bool   `yaml:"-"`
+	widgetBase      `yaml:",inline"`
+	Sites           []monitorSite `yaml:"sites"`
+	Style           string        `yaml:"style"`
+	ShowFailingOnly bool          `yaml:"show-failing-only"`
+	HasFailing      bool          `yaml:"-"`
+}
+
+type monitorSite struct {
+	*SiteStatusRequest `yaml:",inline"`
+	Status             *siteStatus     `yaml:"-"`
+	URL                string          `yaml:"-"`
+	ErrorURL           string          `yaml:"error-url"`
+	Title              string          `yaml:"title"`
+	Icon               customIconField `yaml:"icon"`
+	SameTab            bool            `yaml:"same-tab"`
+	StatusText         string          `yaml:"-"`
+	StatusStyle        string          `yaml:"-"`
+	AltStatusCodes     []int           `yaml:"alt-status-codes"`
+	ShowForGroups      []string        `yaml:"show-for-groups"`
+	failing            bool
 }
 
 func (widget *monitorWidget) initialize() error {
@@ -60,7 +64,8 @@ func (widget *monitorWidget) update(ctx context.Context) {
 		status := &statuses[i]
 		site.Status = status
 
-		if !slices.Contains(site.AltStatusCodes, status.Code) && (status.Code >= 400 || status.Error != nil) {
+		site.failing = !slices.Contains(site.AltStatusCodes, status.Code) && (status.Code >= 400 || status.Error != nil)
+		if site.failing {
 			widget.HasFailing = true
 		}
 

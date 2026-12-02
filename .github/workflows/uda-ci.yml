@@ -1,0 +1,25 @@
+# UDA checks (UDA-007): the only step is tools/ci-local.sh; change both together.
+# Documentation-only changes do not start it.
+name: uda-ci
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**', 'work-inbox/**', 'assets/**']
+  pull_request:
+    paths-ignore: ['**/*.md', 'docs/**', 'work-inbox/**', 'assets/**']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Fetch upstream (the format check compares with upstream/main)
+        run: git remote add upstream https://github.com/glanceapp/glance.git && git fetch --no-tags upstream main
+      - name: tools/ci-local.sh
+        run: bash tools/ci-local.sh

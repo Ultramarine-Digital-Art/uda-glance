@@ -97,6 +97,14 @@ func newApplication(c *config) (*application, error) {
 		app.authSecretKey = secretBytes
 	}
 
+	if err := config.Auth.Proxy.init(); err != nil {
+		return nil, err
+	}
+
+	if config.Auth.Proxy.enabled() && app.RequiresAuth {
+		return nil, fmt.Errorf("auth.proxy and auth.users cannot be used together")
+	}
+
 	//
 	// Init themes
 	//
@@ -284,6 +292,8 @@ type templateRequestData struct {
 type templateData struct {
 	App     *application
 	Page    *page
+	Pages   []*page
+	Content renderedPage
 	Request templateRequestData
 }
 
@@ -308,15 +318,21 @@ func (a *application) handlePageRequest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	page, exists := a.slugToPage[r.PathValue("page")]
+	viewer, handled := a.handleUntrustedRequest(w, r)
+	if handled {
+		return
+	}
+
+	page, exists := a.pageForViewer(r.PathValue("page"), viewer)
 	if !exists {
 		a.handleNotFound(w, r)
 		return
 	}
 
 	data := templateData{
-		Page: page,
-		App:  a,
+		Page:  page,
+		Pages: a.pagesForViewer(viewer),
+		App:   a,
 	}
 	a.populateTemplateRequestData(&data.Request, r)
 
@@ -336,7 +352,12 @@ func (a *application) handlePageContentRequest(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	page, exists := a.slugToPage[r.PathValue("page")]
+	viewer, handled := a.handleUntrustedRequest(w, r)
+	if handled {
+		return
+	}
+
+	page, exists := a.pageForViewer(r.PathValue("page"), viewer)
 	if !exists {
 		a.handleNotFound(w, r)
 		return
@@ -354,6 +375,7 @@ func (a *application) handlePageContentRequest(w http.ResponseWriter, r *http.Re
 		defer page.mu.Unlock()
 
 		page.updateOutdatedWidgets()
+		pageData.Content = renderPageForViewer(page, viewer)
 		err = pageContentTemplate.Execute(&responseBytes, pageData)
 	}()
 

@@ -1,0 +1,9 @@
+# Used from this checkout with uda-updatesop's `updatesop remote <action> --file deploy/uda-vm/updatesop-remote.toml`.
+# The Linux updatesop binary already in /home/runzi/uda-glance/updatesop/bin is used.
+host = "uda-vm"
+dir = "/home/runzi/uda-glance/updatesop"
+config = "updatesop.toml"
+repo = "../.."
+require_pushed = "origin"
+require_checks = true
+ssh_options = []

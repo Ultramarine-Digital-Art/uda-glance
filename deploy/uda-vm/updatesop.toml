@@ -1,0 +1,30 @@
+# updatesop.toml for uda-glance on uda-vm (UDA-009). Copied by `updatesop remote` to
+# /home/runzi/uda-glance/updatesop/updatesop.toml. The deploying workstation copies a git bundle
+# of main to `remote`, as for the other UDA services on uda-vm.
+app_id = "uda-glance"
+source = "/home/runzi/uda-glance/updatesop/source"
+remote = "/home/runzi/uda-glance/updatesop/incoming.bundle"
+branch = "main"
+ready_timeout_secs = 90
+probation_secs = 60
+
+[service]
+project_dir = "/home/runzi/uda-glance"
+compose_file = "compose.yaml"
+services = ["glance"]
+image = "uda-glance"
+tag_prefix = "main-"
+dockerfile = "Dockerfile"
+context = "."
+health = ["http://127.0.0.1:18240/api/healthz"]
+ready_command = [
+  # Usable service: the page renders for the gateway, and a request that names a page no group
+  # can open is refused.
+  '''curl -sf http://127.0.0.1:18240/ | grep -q '<title>' ''',
+  '''test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18240/no-such-page)" = 404''',
+]
+# The service keeps no data; the backup is the compose file and the live config.
+preflight = ["sh updatesop/source/deploy/uda-vm/hooks.sh preflight"]
+backup = ["sh updatesop/source/deploy/uda-vm/hooks.sh backup"]
+verify = ["sh updatesop/source/deploy/uda-vm/hooks.sh verify"]
+restore = ["sh updatesop/source/deploy/uda-vm/hooks.sh restore"]

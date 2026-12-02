@@ -136,6 +136,7 @@ type widget interface {
 	setID(uint64)
 	handleRequest(w http.ResponseWriter, r *http.Request)
 	setHideHeader(bool)
+	getShowForGroups() []string
 }
 
 type cacheType int
@@ -154,6 +155,7 @@ type widgetBase struct {
 	TitleURL            string           `yaml:"title-url"`
 	HideHeader          bool             `yaml:"hide-header"`
 	CSSClass            string           `yaml:"css-class"`
+	ShowForGroups       []string         `yaml:"show-for-groups"`
 	CustomCacheDuration durationField    `yaml:"cache"`
 	ContentAvailable    bool             `yaml:"-"`
 	WIP                 bool             `yaml:"-"`
@@ -204,6 +206,10 @@ func (w *widgetBase) setHideHeader(value bool) {
 
 func (widget *widgetBase) handleRequest(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "not implemented", http.StatusNotImplemented)
+}
+
+func (w *widgetBase) getShowForGroups() []string {
+	return w.ShowForGroups
 }
 
 func (w *widgetBase) GetType() string {

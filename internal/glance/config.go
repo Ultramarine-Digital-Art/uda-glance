@@ -39,6 +39,7 @@ type config struct {
 	Auth struct {
 		SecretKey string           `yaml:"secret-key"`
 		Users     map[string]*user `yaml:"users"`
+		Proxy     proxyAuthConfig  `yaml:"proxy"`
 	} `yaml:"auth"`
 
 	Document struct {
@@ -75,14 +76,15 @@ type user struct {
 }
 
 type page struct {
-	Title                  string  `yaml:"name"`
-	Slug                   string  `yaml:"slug"`
-	Width                  string  `yaml:"width"`
-	DesktopNavigationWidth string  `yaml:"desktop-navigation-width"`
-	ShowMobileHeader       bool    `yaml:"show-mobile-header"`
-	HideDesktopNavigation  bool    `yaml:"hide-desktop-navigation"`
-	CenterVertically       bool    `yaml:"center-vertically"`
-	HeadWidgets            widgets `yaml:"head-widgets"`
+	Title                  string   `yaml:"name"`
+	Slug                   string   `yaml:"slug"`
+	Width                  string   `yaml:"width"`
+	DesktopNavigationWidth string   `yaml:"desktop-navigation-width"`
+	ShowMobileHeader       bool     `yaml:"show-mobile-header"`
+	HideDesktopNavigation  bool     `yaml:"hide-desktop-navigation"`
+	CenterVertically       bool     `yaml:"center-vertically"`
+	ShowForGroups          []string `yaml:"show-for-groups"`
+	HeadWidgets            widgets  `yaml:"head-widgets"`
 	Columns                []struct {
 		Size    string  `yaml:"size"`
 		Widgets widgets `yaml:"widgets"`
