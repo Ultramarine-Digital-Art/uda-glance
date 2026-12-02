@@ -21,9 +21,9 @@ how to configure it is `docs/uda.md`.
   case for a new widget type that has items of its own.
 - The live config and icons are not in this repository. Their source is
   `udaserver:/home/runzi/uda-udaserver` `config/default/uda-glance/`; they contain no secrets.
-- Deployment: uda-vm `/home/runzi/uda-glance/` (Compose project `uda-glance`, host network,
-  listening on `127.0.0.1:18240` only), reached only through the uda-access gateway; never a
-  physical host. Update, deploy or roll back only with uda-updatesop from this checkout:
+- Deployment: uda-vm `/home/runzi/uda-glance/` (Compose project `uda-glance`: Glance on the host network
+  listening on `127.0.0.1:18240` only, and `status-files`, a read-only nginx for Homepage's status
+  files on `127.0.0.1:18241`), reached only through the uda-access gateway; never a physical host. Update, deploy or roll back only with uda-updatesop from this checkout:
   `updatesop remote deploy|status|rollback --file deploy/uda-vm/updatesop-remote.toml`; if it fails,
   stop and report, and report the result by the commit its `status` names (UDA-009). Before any
   server change follow the UDA infrastructure rules in `udaserver:/home/runzi/uda-udaserver`

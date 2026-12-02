@@ -6,6 +6,11 @@
 # gateway's identity headers arrive from 127.0.0.1, the one trusted proxy (UDA-010 section 3).
 # The config and icons are not in this repository: their source is uda-udaserver
 # config/default/uda-glance/, copied to config/ and assets/ next to this file.
+#
+# status-files: a read-only static server for the machine status files that the host and
+# uda-vm's timers already write for Homepage (/home/runzi/homepage/status: VM states, UPS, VPS
+# warm-standby sync; no secrets). Published on 127.0.0.1:18241 only, read by Glance's
+# "machines" card. It is not switched by uda-updatesop (pinned upstream image).
 name: uda-glance
 
 services:
@@ -25,3 +30,20 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+  status-files:
+    # Same pinned image as Homepage's homepage-status.
+    image: nginx@sha256:4a73073bd557c65b759505da037898b61f1be6cbcc3c2c3aeac22d2a470c1752
+    container_name: uda-glance-status-files
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    volumes:
+      - /home/runzi/homepage/status:/usr/share/nginx/html:ro
+    ports:
+      - "127.0.0.1:18241:80"
+    mem_limit: 32m
+    cpus: 0.2
+    restart: unless-stopped
