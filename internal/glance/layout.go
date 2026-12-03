@@ -1,16 +1,28 @@
 package glance
 
-// UDA: drag-and-drop layout. An admin viewer (auth.proxy admin-groups) can move the widgets of a
-// page between its columns and reorder them, and reorder the sites of monitor widgets or move them
-// to another monitor widget on the same page. The arrangement is saved to layout.file (JSON) and
-// applies to every viewer; the config keeps its own order, which is the default and the fallback
-// for anything the saved arrangement does not mention (a widget or site added to the config later
-// appears at its configured position).
+// UDA: drag-and-drop layout.
 //
-// Widgets are identified by title and sites by "<widget key> / <site title>", with "#2", "#3"...
-// added to repeats, so a saved arrangement survives restarts and config edits that keep titles.
+// Cards (top-level widgets) move between the columns of a page. Monitor items sit in slots, like
+// apps on a phone's home screen: an item can be put in any slot of its card or of another monitor
+// card, empty slots stay empty, and dropping on an item swaps the two.
+//
+// Two levels: an admin viewer (auth.proxy admin-groups) saves the page's default arrangement for
+// everyone; any signed-in viewer (auth.proxy user-header) can save a personal arrangement on top of
+// it, or go back to the default. The config keeps its own order, which is the fallback for anything
+// an arrangement does not mention (a card or item added to the config later appears at its
+// configured position). Arrangements are stored in layout.file (JSON); personal ones under a hash
+// of the viewer's user name.
+//
+// Cards are identified by title and items by "<card key> / <item title>", with "#2", "#3"... added
+// to repeats, so a saved arrangement survives restarts and config edits that keep titles. An empty
+// slot is the key layoutGap.
+//
+// The shared widget structs are never reordered for good: a request renders with its arrangement
+// applied for the time of the render (under page.mu), then the configured order is put back.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,32 +42,47 @@ type layoutConfig struct {
 	File string `yaml:"file"`
 }
 
-// pageLayout is one page's arrangement: the widget keys of each column, and the site keys of
-// each monitor widget (by widget key).
+const layoutGap = "~gap"
+
+// pageLayout is one page's arrangement: the card keys of each column, and the item keys (or
+// layoutGap) of each monitor card, by card key.
 type pageLayout struct {
 	Columns [][]string          `json:"columns"`
 	Items   map[string][]string `json:"items,omitempty"`
 }
 
 type layoutFile struct {
-	Pages map[string]*pageLayout `json:"pages"`
+	Pages map[string]*pageLayout            `json:"pages"`
+	Users map[string]map[string]*pageLayout `json:"users,omitempty"`
 }
 
 const (
 	layoutMaxRequestBytes = 256 << 10
 	layoutMaxKeys         = 2000
 	layoutMaxKeyLength    = 512
+	layoutMaxUsers        = 1000
 )
 
 var layoutFileMu sync.Mutex
 
 // layoutEnabled reports whether layout editing is configured at all.
 func (a *application) layoutEnabled() bool {
-	return a.Config.Layout.File != "" && a.Config.Auth.Proxy.enabled() && len(a.Config.Auth.Proxy.AdminGroups) > 0
+	return a.Config.Layout.File != "" && a.Config.Auth.Proxy.enabled()
 }
 
+// canEditLayout: the viewer may save a personal arrangement.
 func (a *application) canEditLayout(v *viewer) bool {
+	return a.layoutEnabled() && v != nil && v.User != ""
+}
+
+// canEditDefaultLayout: the viewer may save the arrangement everyone gets by default.
+func (a *application) canEditDefaultLayout(v *viewer) bool {
 	return a.layoutEnabled() && v != nil && v.admin
+}
+
+func layoutUserKey(user string) string {
+	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(user))))
+	return hex.EncodeToString(sum[:16])
 }
 
 func uniqueKey(seen map[string]int, key string) string {
@@ -67,7 +94,7 @@ func uniqueKey(seen map[string]int, key string) string {
 }
 
 // initLayoutKeys gives the page's column widgets and their monitor sites stable keys and records
-// the configured arrangement as the baseline.
+// the configured arrangement as the baseline and the current default.
 func (p *page) initLayoutKeys() {
 	baseline := &pageLayout{Columns: make([][]string, len(p.Columns)), Items: map[string][]string{}}
 	widgetSeen := map[string]int{}
@@ -96,42 +123,79 @@ func (p *page) initLayoutKeys() {
 	}
 
 	p.layoutBaseline = baseline
+	p.layoutDefault = baseline
 }
 
-// arrangeGroups places every baseline key exactly once. Keys listed in desired keep the group and
-// order given there (unknown and repeated keys are dropped); the rest go back to their baseline
-// group at their baseline position, or the end of the group when it is shorter.
-func arrangeGroups(groups []string, baseline, desired map[string][]string) map[string][]string {
+// arrangeGroups places every real key of base exactly once.
+//   - A group listed in desired takes its keys and empty slots from there (unknown and repeated
+//     keys are dropped).
+//   - A group not listed in desired keeps base, empty slots included, minus keys desired put
+//     elsewhere.
+//   - Keys nobody placed go back to their base group at their base position (or the end).
+//
+// Trailing empty slots are dropped.
+func arrangeGroups(groups []string, base, desired map[string][]string) map[string][]string {
 	known := map[string]bool{}
 	for _, g := range groups {
-		for _, k := range baseline[g] {
-			known[k] = true
+		for _, k := range base[g] {
+			if k != layoutGap {
+				known[k] = true
+			}
 		}
 	}
 
 	used := map[string]bool{}
 	out := make(map[string][]string, len(groups))
+
 	for _, g := range groups {
-		list := []string{}
-		for _, k := range desired[g] {
-			if known[k] && !used[k] {
+		list, ok := desired[g]
+		if !ok {
+			continue
+		}
+		kept := []string{}
+		for _, k := range list {
+			if k == layoutGap {
+				kept = append(kept, k)
+			} else if known[k] && !used[k] {
 				used[k] = true
-				list = append(list, k)
+				kept = append(kept, k)
 			}
 		}
-		out[g] = list
+		out[g] = kept
 	}
 
 	for _, g := range groups {
-		for i, k := range baseline[g] {
-			if used[k] {
+		if _, ok := desired[g]; ok {
+			continue
+		}
+		kept := []string{}
+		for _, k := range base[g] {
+			if k == layoutGap {
+				kept = append(kept, k)
+			} else if !used[k] {
+				used[k] = true
+				kept = append(kept, k)
+			}
+		}
+		out[g] = kept
+	}
+
+	for _, g := range groups {
+		for i, k := range base[g] {
+			if k == layoutGap || used[k] {
 				continue
 			}
 			used[k] = true
-			list := out[g]
-			at := min(i, len(list))
-			out[g] = slices.Insert(list, at, k)
+			out[g] = slices.Insert(out[g], min(i, len(out[g])), k)
 		}
+	}
+
+	for _, g := range groups {
+		list := out[g]
+		for len(list) > 0 && list[len(list)-1] == layoutGap {
+			list = list[:len(list)-1]
+		}
+		out[g] = list
 	}
 
 	return out
@@ -145,53 +209,27 @@ func columnGroups(n int) []string {
 	return groups
 }
 
-// applyLayout rearranges the page to l (nil means the configured arrangement). It must be called
-// with page.mu held, or before the page serves requests.
-func (p *page) applyLayout(l *pageLayout) {
-	base := p.layoutBaseline
-	if base == nil {
-		return
-	}
-
-	// Widgets across columns. A saved arrangement for a different number of columns is ignored.
-	groups := columnGroups(len(p.Columns))
+// arrange returns the full arrangement of l over base (l may be nil). Card keys stay cards and
+// item keys stay items; a column arrangement for a different number of columns is ignored.
+func arrange(base, l *pageLayout) *pageLayout {
+	n := len(base.Columns)
+	groups := columnGroups(n)
 	baseCols, wantCols := map[string][]string{}, map[string][]string{}
 	for i, g := range groups {
 		baseCols[g] = base.Columns[i]
-		if l != nil && len(l.Columns) == len(p.Columns) {
-			wantCols[g] = l.Columns[i]
+		if l != nil && len(l.Columns) == n {
+			wantCols[g] = slices.DeleteFunc(slices.Clone(l.Columns[i]), func(k string) bool { return k == layoutGap })
 		}
 	}
+	cols := arrangeGroups(groups, baseCols, wantCols)
 
-	widgetByKey := map[string]widget{}
-	for c := range p.Columns {
-		for _, w := range p.Columns[c].Widgets {
-			widgetByKey[w.base().LayoutKey] = w
-		}
-	}
-
-	arranged := arrangeGroups(groups, baseCols, wantCols)
-	for i, g := range groups {
-		ws := make(widgets, 0, len(arranged[g]))
-		for _, k := range arranged[g] {
-			ws = append(ws, widgetByKey[k])
-		}
-		p.Columns[i].Widgets = ws
-	}
-
-	// Sites across monitor widgets, in page order.
-	monitors := map[string]*monitorWidget{}
+	out := &pageLayout{Columns: make([][]string, n), Items: map[string][]string{}}
 	monitorKeys := []string{}
-	siteByKey := map[string]monitorSite{}
-	for c := range p.Columns {
-		for _, w := range p.Columns[c].Widgets {
-			if m, ok := w.(*monitorWidget); ok {
-				key := m.LayoutKey
-				monitors[key] = m
-				monitorKeys = append(monitorKeys, key)
-				for _, s := range m.Sites {
-					siteByKey[s.LayoutKey] = s
-				}
+	for i, g := range groups {
+		out.Columns[i] = cols[g]
+		for _, k := range cols[g] {
+			if _, ok := base.Items[k]; ok {
+				monitorKeys = append(monitorKeys, k)
 			}
 		}
 	}
@@ -200,25 +238,85 @@ func (p *page) applyLayout(l *pageLayout) {
 	if l != nil {
 		wantItems = l.Items
 	}
+	out.Items = arrangeGroups(monitorKeys, base.Items, wantItems)
 
-	arrangedSites := arrangeGroups(monitorKeys, base.Items, wantItems)
-	for _, key := range monitorKeys {
-		m := monitors[key]
-		sites := make([]monitorSite, 0, len(arrangedSites[key]))
+	return out
+}
+
+// renderWithLayout runs render with the page arranged as l, then restores the configured
+// arrangement. Must be called with page.mu held.
+func (p *page) renderWithLayout(l *pageLayout, render func()) {
+	if l == nil || p.layoutBaseline == nil {
+		render()
+		return
+	}
+
+	type savedMonitor struct {
+		widget     *monitorWidget
+		sites      []monitorSite
+		hasFailing bool
+	}
+
+	savedColumns := make([]widgets, len(p.Columns))
+	widgetByKey := map[string]widget{}
+	savedMonitors := []savedMonitor{}
+	siteByKey := map[string]monitorSite{}
+
+	for c := range p.Columns {
+		savedColumns[c] = p.Columns[c].Widgets
+		for _, w := range p.Columns[c].Widgets {
+			widgetByKey[w.base().LayoutKey] = w
+			if m, ok := w.(*monitorWidget); ok {
+				savedMonitors = append(savedMonitors, savedMonitor{m, m.Sites, m.HasFailing})
+				for _, s := range m.Sites {
+					siteByKey[s.LayoutKey] = s
+				}
+			}
+		}
+	}
+
+	defer func() {
+		for c := range p.Columns {
+			p.Columns[c].Widgets = savedColumns[c]
+		}
+		for _, s := range savedMonitors {
+			s.widget.Sites, s.widget.HasFailing = s.sites, s.hasFailing
+		}
+	}()
+
+	for c := range p.Columns {
+		ws := make(widgets, 0, len(l.Columns[c]))
+		for _, k := range l.Columns[c] {
+			if w, ok := widgetByKey[k]; ok {
+				ws = append(ws, w)
+			}
+		}
+		p.Columns[c].Widgets = ws
+	}
+
+	for _, s := range savedMonitors {
+		m := s.widget
+		slots := make([]monitorSite, 0, len(l.Items[m.LayoutKey]))
 		m.HasFailing = false
-		for _, k := range arrangedSites[key] {
-			s := siteByKey[k]
-			sites = append(sites, s)
-			if s.failing {
+		for _, k := range l.Items[m.LayoutKey] {
+			if k == layoutGap {
+				slots = append(slots, monitorSite{LayoutKey: layoutGap, Gap: true})
+				continue
+			}
+			site := siteByKey[k]
+			slots = append(slots, site)
+			if site.failing {
 				m.HasFailing = true
 			}
 		}
-		m.Sites = sites
+		m.Sites = slots
 	}
+
+	render()
 }
 
 func readLayoutFile(path string) (*layoutFile, error) {
-	f := &layoutFile{Pages: map[string]*pageLayout{}}
+	f := &layoutFile{Pages: map[string]*pageLayout{}, Users: map[string]map[string]*pageLayout{}}
 
 	contents, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -229,10 +327,13 @@ func readLayoutFile(path string) (*layoutFile, error) {
 	}
 
 	if err := json.Unmarshal(contents, f); err != nil {
-		return &layoutFile{Pages: map[string]*pageLayout{}}, err
+		return &layoutFile{Pages: map[string]*pageLayout{}, Users: map[string]map[string]*pageLayout{}}, err
 	}
 	if f.Pages == nil {
 		f.Pages = map[string]*pageLayout{}
+	}
+	if f.Users == nil {
+		f.Users = map[string]map[string]*pageLayout{}
 	}
 
 	return f, nil
@@ -267,11 +368,14 @@ func writeLayoutFile(path string, f *layoutFile) error {
 }
 
 // initLayouts runs while the application is built: keys and baselines for every page, then the
-// saved arrangement. A missing or unreadable layout file leaves the configured arrangement.
+// saved default arrangements and the personal ones. A missing or unreadable layout file leaves the
+// configured arrangement.
 func (a *application) initLayouts() {
 	for p := range a.Config.Pages {
 		a.Config.Pages[p].initLayoutKeys()
 	}
+
+	a.personalLayouts = map[string]map[string]*pageLayout{}
 
 	if a.Config.Layout.File == "" {
 		return
@@ -286,12 +390,43 @@ func (a *application) initLayouts() {
 	for p := range a.Config.Pages {
 		page := &a.Config.Pages[p]
 		if l, ok := f.Pages[page.Slug]; ok {
-			page.applyLayout(l)
+			page.layoutDefault = arrange(page.layoutBaseline, l)
 		}
 	}
+
+	a.personalLayouts = f.Users
+}
+
+// layoutForViewer returns the arrangement a viewer gets on a page. Must be called with page.mu
+// held.
+func (a *application) layoutForViewer(p *page, v *viewer) *pageLayout {
+	if p.layoutDefault == nil {
+		return nil
+	}
+
+	if a.canEditLayout(v) {
+		a.personalLayoutsMu.Lock()
+		personal := a.personalLayouts[layoutUserKey(v.User)][p.Slug]
+		a.personalLayoutsMu.Unlock()
+		if personal != nil {
+			return arrange(p.layoutDefault, personal)
+		}
+	}
+
+	return p.layoutDefault
+}
+
+func (a *application) hasPersonalLayout(p *page, v *viewer) bool {
+	if !a.canEditLayout(v) {
+		return false
+	}
+	a.personalLayoutsMu.Lock()
+	defer a.personalLayoutsMu.Unlock()
+	return a.personalLayouts[layoutUserKey(v.User)][p.Slug] != nil
 }
 
 type layoutRequest struct {
+	Scope   string              `json:"scope"` // "personal" (default) or "default"
 	Columns [][]string          `json:"columns"`
 	Items   map[string][]string `json:"items"`
 	Reset   bool                `json:"reset"`
@@ -312,6 +447,9 @@ func (r *layoutRequest) validate() error {
 		return nil
 	}
 
+	if r.Scope != "" && r.Scope != "personal" && r.Scope != "default" {
+		return fmt.Errorf("unknown scope")
+	}
 	if len(r.Columns) > 3 {
 		return fmt.Errorf("too many columns")
 	}
@@ -381,6 +519,12 @@ func (a *application) handleLayoutSaveRequest(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	isDefault := req.Scope == "default"
+	if isDefault && !a.canEditDefaultLayout(viewer) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
 	var l *pageLayout
 	if !req.Reset {
 		l = &pageLayout{Columns: req.Columns, Items: req.Items}
@@ -397,45 +541,61 @@ func (a *application) handleLayoutSaveRequest(w http.ResponseWriter, r *http.Req
 	page.mu.Lock()
 	defer page.mu.Unlock()
 
-	// Store what was applied, so the file only holds known keys; undo it if the file cannot be written.
-	previous := page.currentLayout()
-	page.applyLayout(l)
-	if l == nil {
-		delete(f.Pages, page.Slug)
+	userKey := layoutUserKey(viewer.User)
+	newDefault := page.layoutDefault
+
+	if isDefault {
+		// Saving or resetting the default also drops the admin's own personal arrangement of the
+		// page, so the admin sees what everyone sees.
+		if l == nil {
+			newDefault = page.layoutBaseline
+			delete(f.Pages, page.Slug)
+		} else {
+			newDefault = arrange(page.layoutBaseline, l)
+			f.Pages[page.Slug] = newDefault
+		}
+		if f.Users[userKey] != nil {
+			delete(f.Users[userKey], page.Slug)
+		}
 	} else {
-		f.Pages[page.Slug] = page.currentLayout()
+		if l == nil {
+			if f.Users[userKey] != nil {
+				delete(f.Users[userKey], page.Slug)
+			}
+		} else {
+			if f.Users[userKey] == nil {
+				if len(f.Users) >= layoutMaxUsers {
+					http.Error(w, "Too many personal layouts", http.StatusInsufficientStorage)
+					return
+				}
+				f.Users[userKey] = map[string]*pageLayout{}
+			}
+			// Keep only known keys and slots, as arranged over the current default.
+			f.Users[userKey][page.Slug] = arrange(page.layoutDefault, l)
+		}
+	}
+	if f.Users[userKey] != nil && len(f.Users[userKey]) == 0 {
+		delete(f.Users, userKey)
 	}
 
 	if err := writeLayoutFile(a.Config.Layout.File, f); err != nil {
-		page.applyLayout(previous)
 		log.Printf("Saving layout: %v", err)
 		http.Error(w, "Could not save the layout", http.StatusInternalServerError)
 		return
 	}
 
-	action := "saved"
+	page.layoutDefault = newDefault
+	a.personalLayoutsMu.Lock()
+	a.personalLayouts = f.Users
+	a.personalLayoutsMu.Unlock()
+
+	scope, action := "personal", "saved"
+	if isDefault {
+		scope = "default"
+	}
 	if req.Reset {
 		action = "reset"
 	}
-	log.Printf("Layout of page %q %s by %s", page.Slug, action, viewer.User)
+	log.Printf("Layout of page %q: %s %s by %s", page.Slug, scope, action, viewer.User)
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// currentLayout returns the page's arrangement. Must be called with page.mu held.
-func (p *page) currentLayout() *pageLayout {
-	l := &pageLayout{Columns: make([][]string, len(p.Columns)), Items: map[string][]string{}}
-	for c := range p.Columns {
-		l.Columns[c] = []string{}
-		for _, w := range p.Columns[c].Widgets {
-			l.Columns[c] = append(l.Columns[c], w.base().LayoutKey)
-			if m, ok := w.(*monitorWidget); ok {
-				keys := make([]string, 0, len(m.Sites))
-				for _, s := range m.Sites {
-					keys = append(keys, s.LayoutKey)
-				}
-				l.Items[m.LayoutKey] = keys
-			}
-		}
-	}
-	return l
 }

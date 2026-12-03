@@ -36,6 +36,7 @@ type monitorSite struct {
 	AltStatusCodes     []int           `yaml:"alt-status-codes"`
 	ShowForGroups      []string        `yaml:"show-for-groups"`
 	LayoutKey          string          `yaml:"-"`
+	Gap                bool            `yaml:"-"` // UDA: an empty slot (layout.go), only while rendering
 	failing            bool
 }
 

@@ -42,6 +42,10 @@ type application struct {
 	usernameHashToUsername map[string]string
 	authAttemptsMu         sync.Mutex
 	failedAuthAttempts     map[string]*failedAuthAttempt
+
+	// UDA: personal arrangements by hashed user, then page slug (layout.go).
+	personalLayoutsMu sync.Mutex
+	personalLayouts   map[string]map[string]*pageLayout
 }
 
 func newApplication(c *config) (*application, error) {
@@ -296,8 +300,10 @@ type templateRequestData struct {
 	Lang        string
 	HTMLLang    string
 	SystemTheme *systemTheme
-	// UDA: the viewer may rearrange the page (layout.go).
-	CanEditLayout bool
+	// UDA: the viewer may rearrange the page for themselves, or for everyone (layout.go).
+	CanEditLayout        bool
+	CanEditDefaultLayout bool
+	HasPersonalLayout    bool
 }
 
 type templateData struct {
@@ -353,6 +359,8 @@ func (a *application) handlePageRequest(w http.ResponseWriter, r *http.Request) 
 	}
 	a.populateTemplateRequestData(&data.Request, r)
 	data.Request.CanEditLayout = a.canEditLayout(viewer)
+	data.Request.CanEditDefaultLayout = a.canEditDefaultLayout(viewer)
+	data.Request.HasPersonalLayout = a.hasPersonalLayout(page, viewer)
 
 	var responseBytes bytes.Buffer
 	err := pageTemplate.Execute(&responseBytes, data)
@@ -393,8 +401,10 @@ func (a *application) handlePageContentRequest(w http.ResponseWriter, r *http.Re
 		defer page.mu.Unlock()
 
 		page.updateOutdatedWidgets()
-		pageData.Content = renderPageForViewer(page, viewer)
-		err = pageContentTemplate.Execute(&responseBytes, pageData)
+		page.renderWithLayout(a.layoutForViewer(page, viewer), func() {
+			pageData.Content = renderPageForViewer(page, viewer)
+			err = pageContentTemplate.Execute(&responseBytes, pageData)
+		})
 	}()
 
 	if err != nil {

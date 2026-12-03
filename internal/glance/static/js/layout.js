@@ -1,11 +1,13 @@
-// UDA: drag-and-drop layout editor (served only to viewers who may edit, see layout.go).
-// Cards move between columns by their grip; monitor items move by dragging the item itself, also
-// into another monitor card. Saving sends the whole arrangement; the server applies it for everyone.
+// UDA: drag-and-drop layout editor (served to signed-in viewers, see layout.go).
+// Cards move between columns by their handle. Monitor items sit in slots like apps on a phone's
+// home screen: dropping an item on an empty slot puts it there, dropping it on another item swaps
+// the two, also across monitor cards. "Save for me" keeps a personal arrangement; admins can also
+// save the default everyone gets.
 (function () {
     "use strict";
 
+    var GAP = "~gap";
     var editing = false;
-    var sortables = [];
 
     function message(name) {
         var element = document.querySelector('[data-layout-msg="' + name + '"]');
@@ -40,10 +42,22 @@
         return { columns: columns().map(keysOf), items: items };
     }
 
-    function blockLinks(event) {
-        if (editing && event.target.closest("#page-content a")) {
-            event.preventDefault();
-        }
+    function makeGap(list) {
+        var gap = document.createElement(list.firstElementChild && list.firstElementChild.tagName === "DIV" ? "div" : "li");
+        gap.className = "monitor-gap";
+        gap.dataset.layoutKey = GAP;
+        gap.setAttribute("aria-hidden", "true");
+        return gap;
+    }
+
+    // Fill the last row and add one empty row, so there is always somewhere to drop. The number of
+    // columns is frozen first, as adding children would otherwise change it.
+    function padWithGaps(list) {
+        var perRow = getComputedStyle(list).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+        list.style.setProperty("--columns-per-row", perRow);
+        var count = list.children.length;
+        var target = Math.ceil(count / perRow) * perRow + perRow;
+        for (var i = count; i < target; i++) list.appendChild(makeGap(list));
     }
 
     function start() {
@@ -58,24 +72,34 @@
                 grip.setAttribute("aria-hidden", "true");
                 widget.insertBefore(grip, widget.firstChild);
             });
-            sortables.push(Sortable.create(column, {
+            Sortable.create(column, {
                 group: "layout-widgets",
                 handle: ".layout-grip",
                 draggable: ".widget[data-layout-key]",
                 animation: 150,
                 ghostClass: "layout-ghost",
-            }));
+            });
         });
 
         itemLists().forEach(function (list) {
-            sortables.push(Sortable.create(list, {
+            padWithGaps(list);
+            Sortable.create(list, {
                 group: "layout-items",
                 draggable: "[data-layout-key]",
+                swap: true,
+                swapClass: "layout-swap-target",
                 animation: 150,
                 ghostClass: "layout-ghost",
-                fallbackOnBody: true,
-                swapThreshold: 0.65,
-            }));
+                onEnd: function () {
+                    // Keep a free row at the end of every card.
+                    itemLists().forEach(function (l) {
+                        var perRow = parseInt(l.style.getPropertyValue("--columns-per-row"), 10) || 1;
+                        var trailing = 0;
+                        for (var e = l.lastElementChild; e && e.dataset.layoutKey === GAP; e = e.previousElementSibling) trailing++;
+                        while (trailing < perRow) { l.appendChild(makeGap(l)); trailing++; }
+                    });
+                },
+            });
         });
 
         document.querySelector(".layout-bar").hidden = false;
@@ -100,24 +124,38 @@
         });
     }
 
-    document.addEventListener("click", blockLinks, true);
+    document.addEventListener("click", function (event) {
+        if (editing && event.target.closest("#page-content a")) event.preventDefault();
+    }, true);
 
     document.addEventListener("click", function (event) {
         var target = event.target.closest && event.target.closest("[data-layout-action]");
         if (!target) return;
 
+        var body;
         switch (target.dataset.layoutAction) {
             case "edit":
                 start();
                 break;
-            case "save":
-                send(collect());
-                break;
             case "cancel":
                 location.reload();
                 break;
+            case "save":
+                body = collect();
+                body.scope = "personal";
+                send(body);
+                break;
+            case "save-default":
+                if (!window.confirm(message("confirm-save-default"))) return;
+                body = collect();
+                body.scope = "default";
+                send(body);
+                break;
             case "reset":
-                if (window.confirm(message("confirm-reset"))) send({ reset: true });
+                if (window.confirm(message("confirm-reset"))) send({ scope: "personal", reset: true });
+                break;
+            case "reset-default":
+                if (window.confirm(message("confirm-reset-default"))) send({ scope: "default", reset: true });
                 break;
         }
     });

@@ -97,6 +97,7 @@ type page struct {
 	PrimaryColumnIndex int8        `yaml:"-"`
 	mu                 sync.Mutex  `yaml:"-"`
 	layoutBaseline     *pageLayout `yaml:"-"`
+	layoutDefault      *pageLayout `yaml:"-"`
 }
 
 func newConfigFromYAML(contents []byte) (*config, error) {

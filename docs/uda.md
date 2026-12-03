@@ -9,7 +9,7 @@
 
 This fork adds five things to upstream Glance: identity from an authenticating reverse proxy,
 visibility by group, a language switch, a theme that follows the system's light or dark setting, and
-a drag-and-drop layout editor.
+a drag-and-drop layout editor (a default for everyone and personal arrangements).
 Everything else behaves as upstream documents it in [configuration.md](configuration.md).
 
 ## Identity from a trusted proxy
@@ -96,25 +96,34 @@ light default switches to `default-dark`). The switch runs in the head, before t
 
 ```yaml
 layout:
-  file: /app/state/layout.json   # must be writable; turns the editor on (needs auth.proxy admin-groups)
+  file: /app/state/layout.json   # must be writable; turns the editor on (needs auth.proxy with user-header)
 ```
 
-- Viewers in an admin group get an "Edit layout" button in the desktop header. In edit mode a
-  card is moved by the handle above it, within its column or to another column; a `monitor` item is
-  moved by dragging it, within its card or into another `monitor` card on the same page. "Save
-  layout" applies the arrangement for every viewer; "Restore default" returns to the order in the
-  config. Links do not open while editing.
-- The arrangement is stored per page in `layout.file` and applied when the config is loaded. Cards
-  are identified by title, items by card title and item title, so renaming one in the config drops
-  its saved position. Anything the saved arrangement does not mention (for example an entry added to
-  the config later) appears at its configured position; a saved column arrangement is ignored when
-  the page's number of columns changes. Visibility by group still applies to the rearranged page.
+- Every signed-in viewer (the proxy sends `user-header`) gets an "Edit layout" button in the desktop
+  header. In edit mode a card is moved by the handle above it, within its column or to another
+  column. `monitor` items sit in slots like apps on a phone's home screen: drop an item on an empty
+  slot to put it there, or on another item to swap the two, also across `monitor` cards on the same
+  page. Empty slots stay where they are (cards narrower than 600 px list items without them). Links
+  do not open while editing.
+- Two levels. "Save for me" keeps a personal arrangement for that viewer; "Use the default layout"
+  drops it. Viewers in an admin group also get "Save as the default for everyone" and "Reset the
+  default for everyone" (back to the config order); saving or resetting the default also drops the
+  admin's own personal arrangement of the page. A personal arrangement stays when the default
+  changes. Visibility by group applies to every arrangement: a viewer's hidden items are not shown,
+  and the items after them move up.
+- Arrangements are stored per page in `layout.file`, personal ones under a hash of the user name
+  (the file holds no names or e-mail addresses), and applied when the config is loaded. Cards are
+  identified by title, items by card title and item title, so renaming one in the config drops its
+  saved position. Anything an arrangement does not mention (for example an entry added to the config
+  later) appears at its configured position; a saved column arrangement is ignored when the page's
+  number of columns changes.
 - Only top-level cards and `monitor` items can be moved; head widgets, children of `group` or
   `split-column`, and `bookmarks` links keep the config order.
-- Saving is `POST /api/layout/{page}` from an admin viewer through a trusted proxy, with the header
-  `X-Glance-Layout: 1`; requests from other sites (`Sec-Fetch-Site`, `Origin`) are refused. The file
-  is replaced atomically. Dragging uses [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6
-  (MIT, `internal/glance/static/js/vendor/`).
+- Saving is `POST /api/layout/{page}` (`{"scope": "personal" | "default", ...}`) from a signed-in
+  viewer through a trusted proxy, with the header `X-Glance-Layout: 1`; `default` needs an admin
+  group, and requests from other sites (`Sec-Fetch-Site`, `Origin`) are refused. The file is
+  replaced atomically. Dragging uses [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6
+  with its swap plugin (MIT, `internal/glance/static/js/vendor/`).
 
 ## Where it runs in UDA
 
@@ -167,12 +176,13 @@ uda-vm, behind the uda-access gateway at `https://services.ultramarinedigitalart
 
 ## 拖拽排版
 
-配置见上方英文部分的 `layout` 示例：`layout.file` 必须可写，设置后开启排版功能（需要 `auth.proxy` 的 `admin-groups`）。
+配置见上方英文部分的 `layout` 示例：`layout.file` 必须可写，设置后开启排版功能（需要 `auth.proxy` 的 `user-header`）。
 
-- 管理员组的访问者在桌面版顶栏看到「调整排版」按钮。进入排版后，拖动卡片上方的把手可在本列内或跨列移动卡片；直接拖动 `monitor` 条目可在卡片内调整顺序，或移到同一页的另一张 `monitor` 卡片。「保存排版」对所有访问者生效；「恢复默认」回到配置文件里的顺序。排版时点链接不会打开。
-- 排版按页保存在 `layout.file`，加载配置时应用。卡片按标题识别，条目按卡片标题加条目标题识别，所以在配置里改名会丢掉它保存的位置。保存的排版里没提到的内容（例如之后才加进配置的条目）出现在配置中的位置；页面列数变了，保存的分列方式不再生效。重新排列后按组可见照常生效。
+- 每个已登录的访问者（代理传了 `user-header`）都在桌面版顶栏看到「调整排版」按钮。进入排版后，拖动卡片上方的把手可在本列内或跨列移动卡片。`monitor` 条目像手机主屏上的 App 一样放在格子里：拖到空位就放在那里，拖到另一个条目上则两者互换，也可以拖进同一页的另一张 `monitor` 卡片。空位会保留（宽度不足 600 px 的卡片单列显示，不显示空位）。排版时点链接不会打开。
+- 两级排版。「保存（仅自己）」为该访问者保存个人排版，「恢复默认排版」放弃个人排版。管理员组的访问者另有「保存为全员默认」和「重置全员默认」（回到配置文件里的顺序）；保存或重置全员默认时，同时清掉该管理员自己在本页的个人排版。全员默认改变后，已有的个人排版保持不变。按组可见对所有排版生效：访问者看不到的条目不显示，其后的条目依次前移。
+- 排版按页保存在 `layout.file`，个人排版以用户名的哈希为键（文件里没有用户名或邮箱），加载配置时应用。卡片按标题识别，条目按卡片标题加条目标题识别，所以在配置里改名会丢掉它保存的位置。排版里没提到的内容（例如之后才加进配置的条目）出现在配置中的位置；页面列数变了，保存的分列方式不再生效。
 - 只能移动顶层卡片和 `monitor` 条目；head 组件、`group` 与 `split-column` 里的子组件、`bookmarks` 链接保持配置顺序。
-- 保存走 `POST /api/layout/{page}`，须为经受信代理的管理员访问者，并带请求头 `X-Glance-Layout: 1`；来自其他站点的请求（`Sec-Fetch-Site`、`Origin`）被拒绝。文件以原子方式替换。拖拽使用 [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6（MIT，`internal/glance/static/js/vendor/`）。
+- 保存走 `POST /api/layout/{page}`（`{"scope": "personal" | "default", ...}`），须为经受信代理的已登录访问者，并带请求头 `X-Glance-Layout: 1`；`default` 需要管理员组，来自其他站点的请求（`Sec-Fetch-Site`、`Origin`）被拒绝。文件以原子方式替换。拖拽使用 [SortableJS](https://github.com/SortableJS/Sortable) 1.15.6 及其 swap 插件（MIT，`internal/glance/static/js/vendor/`）。
 
 ## 在 UDA 的部署
 

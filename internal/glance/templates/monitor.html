@@ -4,6 +4,7 @@
 {{ if not (and .ShowFailingOnly (not .HasFailing)) }}
 <ul class="dynamic-columns list-gap-20 list-with-separator">
     {{ range .Sites }}
+    {{ if .Gap }}<li class="monitor-gap" data-layout-key="{{ .LayoutKey }}" aria-hidden="true"></li>{{ continue }}{{ end }}
     {{ if and $.ShowFailingOnly (eq .StatusStyle "ok" ) }} {{ continue }} {{ end }}
     <li class="monitor-site flex items-center gap-15"{{ if .LayoutKey }} data-layout-key="{{ .LayoutKey }}"{{ end }}>
         {{ template "site" . }}

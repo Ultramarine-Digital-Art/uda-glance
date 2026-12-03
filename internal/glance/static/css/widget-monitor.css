@@ -34,3 +34,14 @@
     height: 1.8rem;
     flex-shrink: 0;
 }
+
+/* UDA: empty slots left by the layout editor (layout.go). Narrow cards list items in one column
+   without them. */
+.monitor-gap {
+    border-left-color: transparent !important;
+    min-height: 1px;
+}
+
+@container widget (max-width: 599px) {
+    .monitor-gap { display: none; }
+}

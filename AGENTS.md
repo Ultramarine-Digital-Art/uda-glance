@@ -3,7 +3,7 @@
 UDA's fork of [Glance](https://github.com/glanceapp/glance) (AGPL-3.0), the member service
 directory at `https://services.ultramarinedigitalart.com`. The fork adds identity from the
 uda-access gateway, per-group visibility, a language switch, a theme that follows the system and a
-drag-and-drop layout editor for admins (`auth.proxy`, `show-for-groups`, `i18n`,
+drag-and-drop layout editor (default by admins, personal by each member) (`auth.proxy`, `show-for-groups`, `i18n`,
 `theme.follow-system`, `layout`); what it adds and how to configure it is `docs/uda.md`. UDA code
 lives in `internal/glance/access.go`, `i18n.go` and `layout.go` (with `static/js/layout.js`) and
 their tests.
@@ -27,8 +27,8 @@ their tests.
 - Deployment: uda-vm `/home/runzi/uda-glance/` (Compose project `uda-glance`: Glance on the host network
   listening on `127.0.0.1:18240` only, and `status-files`, a read-only nginx for Homepage's status
   files on `127.0.0.1:18241`), reached only through the uda-access gateway; never a physical host.
-  `state/layout.json` there is the layout saved from the page (runtime state, not in any repository;
-  the updatesop backup includes it). Update, deploy or roll back only with uda-updatesop from this checkout:
+  `state/layout.json` there holds the layouts saved from the page (the default, and personal ones
+  under hashed user names; runtime state, not in any repository; the updatesop backup includes it). Update, deploy or roll back only with uda-updatesop from this checkout:
   `updatesop remote deploy|status|rollback --file deploy/uda-vm/updatesop-remote.toml`; if it fails,
   stop and report, and report the result by the commit its `status` names (UDA-009). Before any
   server change follow the UDA infrastructure rules in `udaserver:/home/runzi/uda-udaserver`
@@ -104,8 +104,8 @@ Checks before a push: `bash tools/ci-local.sh` and the bilingual check of U-05.
 - Interface (UDA front-end rule): Chinese/English switch in the header and the mobile menu, default
   Chinese, kept in a cookie and `localStorage`, rendered on the server so nothing flashes
   (`i18n`); light and dark follow the system until the viewer picks a theme (`theme.follow-system`).
-  Added on the owner's request of 2026-12-02. Drag-and-drop layout for `/core`: owner's request of
-  2026-12-02.
+  Added on the owner's request of 2026-12-02. Drag-and-drop layout: owner's requests of 2026-12-02
+  (`/core` sets the default; free slots like a phone home screen; each member may keep their own).
 - README diagrams: none, see Exceptions.
 - Repository icon: `assets/icon.png`, upstream's 512x512 app icon (AGPL-3.0, Glance authors).
 - Warm standby: since 2026-12-02 the gateway and Glance are in the VPS warm standby (owner's
